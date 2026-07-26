@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกการกิน - Food Logging System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        ocean: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#026aa2',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        coral: {
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Prompt) -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Prompt', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <!-- Navbar -->
+    <header class="bg-ocean-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-coral-500 p-2 rounded-xl text-white shadow-lg">
+                    <i class="fa-solid fa-utensils text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">ระบบบันทึกการกิน</h1>
+                    <p class="text-xs text-ocean-100 opacity-80">Cloud API Integration</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-ocean-800 hover:bg-ocean-700 transition text-ocean-100 focus:outline-none">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+                <div class="hidden sm:flex items-center space-x-2 bg-ocean-800 px-3 py-1.5 rounded-lg text-sm">
+                    <i class="fa-regular fa-calendar-days text-coral-500"></i>
+                    <span id="current-date">--/--/----</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- Top Section: Daily Summary & Embedded Form -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Daily Summary Card (Tab: DailySummary) -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="font-semibold text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-ocean-600 dark:text-ocean-500"></i> สรุปพลังงานรายวัน
+                        </h2>
+                        <span id="summary-status" class="px-2.5 py-1 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">ปกติ</span>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-slate-500 dark:text-slate-400">ได้รับวันนี้</span>
+                                <span class="font-bold text-ocean-600 dark:text-ocean-400"><span id="total-cals">0</span> / <span id="target-cals">2,000</span> kcal</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-slate-700 h-3 rounded-full overflow-hidden">
+                                <div id="calorie-progress" class="bg-coral-500 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 pt-2">
+                            <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">เหลือทานได้อีก</p>
+                                <p class="text-lg font-bold text-slate-700 dark:text-slate-200"><span id="remaining-cals">2,000</span> <span class="text-xs font-normal">kcal</span></p>
+                            </div>
+                            <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">เป้าหมาย (Settings)</p>
+                                <p class="text-lg font-bold text-slate-700 dark:text-slate-200" id="goal-display">ลดน้ำหนัก</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center text-xs text-slate-400">
+                    <span id="summary-id-label">SummaryID: --</span>
+                    <button onclick="openSettingsModal()" class="text-ocean-600 dark:text-ocean-400 hover:underline font-medium"><i class="fa-solid fa-gear"></i> ตั้งค่าเป้าหมาย</button>
+                </div>
+            </div>
+
+            <!-- Embedded Static Card: Food Logging Form (Tab: Logs) -->
+            <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-semibold text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-circle-plus text-coral-500"></i> บันทึกมื้ออาหารใหม่ (Logs)
+                    </h2>
+                    <span class="text-xs text-slate-400">เชื่อมต่อ Google Sheets API</span>
+                </div>
+                <form id="food-log-form" onsubmit="handleFormSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">มื้ออาหาร (MealType)</label>
+                        <select id="input-meal" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                            <option value="เช้า">มื้อเช้า (Breakfast)</option>
+                            <option value="กลางวัน">มื้อกลางวัน (Lunch)</option>
+                            <option value="เย็น">มื้อเย็น (Dinner)</option>
+                            <option value="ของว่าง">ของว่าง (Snack)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">ชื่อเมนู (MenuName)</label>
+                        <input type="text" id="input-menu" required placeholder="เช่น ข้าวมันไก่, ส้มตำ" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">แคลอรีคร่าวๆ (Calories)</label>
+                        <input type="number" id="input-calories" required placeholder="เช่น 500" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">รูปภาพ (ImageUrl)</label>
+                        <input type="text" id="input-image" placeholder="วางลิงก์รูปภาพ หรือปล่อยว่าง" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">บันทึกเพิ่มเติม (Notes)</label>
+                        <input type="text" id="input-notes" placeholder="เช่น หวานน้อย, ไม่ใส่กระเทียม" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                    </div>
+                    <div class="sm:col-span-2 flex justify-end space-x-3 pt-2">
+                        <button type="button" onclick="loadQuickFavorites()" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-medium transition flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-500"></i> เลือกจากเมนูโปรด (Favorites)
+                        </button>
+                        <button type="submit" id="submit-btn" class="px-6 py-2 bg-ocean-600 hover:bg-ocean-700 text-white rounded-xl text-sm font-medium transition shadow-md shadow-ocean-600/20 flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> บันทึกรายการ
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Clean Data Table with Search Bar & Filters -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            
+            <!-- Table Header & Controls -->
+            <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h3 class="font-semibold text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-ocean-600 dark:text-ocean-500"></i> ประวัติรายการอาหารย้อนหลัง (Logs Table)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">แสดงผลข้อมูลจริงจาก Google Sheets พร้อมตัวกรองค้นหาด่วน</p>
+                </div>
+                
+                <!-- Search & Filters -->
+                <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                    <div class="relative flex-1 md:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="search-input" oninput="filterTable()" placeholder="ค้นหาเมนูอาหาร..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                    </div>
+                    <select id="filter-meal" onchange="filterTable()" class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                        <option value="">ทุกมื้ออาหาร</option>
+                        <option value="เช้า">เช้า</option>
+                        <option value="กลางวัน">กลางวัน</option>
+                        <option value="เย็น">เย็น</option>
+                        <option value="ของว่าง">ของว่าง</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Clean Data Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-400 dark:text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
+                            <th class="py-3 px-6 font-semibold">LogID / เวลา</th>
+                            <th class="py-3 px-6 font-semibold">มื้ออาหาร</th>
+                            <th class="py-3 px-6 font-semibold">ชื่อเมนู</th>
+                            <th class="py-3 px-6 font-semibold">แคลอรี</th>
+                            <th class="py-3 px-6 font-semibold">บันทึกเพิ่มเติม</th>
+                            <th class="py-3 px-6 font-semibold text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-table-body" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
+                        <!-- Rendered dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table Footer Pagination/Info -->
+            <div class="p-4 bg-slate-50 dark:bg-slate-900/30 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+                <span id="table-count">กำลังโหลดข้อมูล...</span>
+                <button onclick="fetchAllData()" class="px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate"></i> โหลดข้อมูลใหม่
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal: Favorites Quick Add -->
+    <div id="favorites-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-lg overflow-hidden">
+            <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+                <h3 class="font-semibold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-star text-amber-500"></i> เลือกเมนูโปรด (Favorites Tab)
+                </h3>
+                <button onclick="closeFavoritesModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 max-h-80 overflow-y-auto space-y-2" id="favorites-list-container">
+                <p class="text-center text-slate-400 py-4">กำลังโหลดเมนูโปรด...</p>
+            </div>
+            <div class="p-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 flex justify-end">
+                <button onclick="closeFavoritesModal()" class="px-4 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-medium hover:bg-slate-300 transition">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Fetch API & UI Logic -->
+    <script>
+        // กำหนด URL ของ Google Apps Script Web App API[cite: 1]
+        const API_URL = "https://script.google.com/macros/s/AKfycbyQhA52-SHVqIZYsy5pwAY-dHMZPSa3yNmyhcrX8bohJI_FWYfPCiqwOQjuTgjDrsn27w/exec";
+
+        let globalLogs = [];
+        let globalFavorites = [];
+        let globalSettings = { TargetCalories: 2000, Goal: "ลดน้ำหนัก" };
+
+        // แสดงวันที่ปัจจุบัน
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        // Toggle Dark/Light Mode
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                icon.className = 'fa-solid fa-moon';
+            } else {
+                html.classList.add('dark');
+                icon.className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        // โหลดข้อมูลทั้งหมดเมื่อเปิดหน้าเว็บ
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchAllData();
+        });
+
+        // ฟังก์ชันดึงข้อมูลจาก Cloud (GET Requests)
+        async function fetchAllData() {
+            renderSkeletonLoader();
+            try {
+                // ดึงข้อมูล Logs
+                const resLogs = await fetch(`${API_URL}?action=getLogs`);
+                const jsonLogs = await resLogs.json();
+                if (jsonLogs.status === "success") {
+                    globalLogs = jsonLogs.data;
+                    renderTable(globalLogs);
+                    updateSummaryDashboard();
+                }
+
+                // ดึงข้อมูล Settings
+                const resSettings = await fetch(`${API_URL}?action=getSettings`);
+                const jsonSettings = await resSettings.json();
+                if (jsonSettings.status === "success" && jsonSettings.data.length > 0) {
+                    globalSettings = jsonSettings.data[0];
+                    document.getElementById('target-cals').innerText = Number(globalSettings.TargetCalories || 2000).toLocaleString();
+                    document.getElementById('goal-display').innerText = globalSettings.Goal || 'ลดน้ำหนัก';
+                    updateSummaryDashboard();
+                }
+
+                // ดึงข้อมูล Favorites เตรียมไว้
+                const resFav = await fetch(`${API_URL}?action=getFavorites`);
+                const jsonFav = await resFav.json();
+                if (jsonFav.status === "success") {
+                    globalFavorites = jsonFav.data;
+                }
+
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                document.getElementById('logs-table-body').innerHTML = `<tr><td colspan="6" class="py-6 text-center text-coral-500">เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์ API</td></tr>`;
+                document.getElementById('table-count').innerText = `เชื่อมต่อล้มเหลว`;
+            }
+        }
+
+        // แสดง Skeleton Loader ระหว่างโหลดข้อมูล
+        function renderSkeletonLoader() {
+            const tbody = document.getElementById('logs-table-body');
+            let skeletonHtml = '';
+            for (let i = 0; i < 3; i++) {
+                skeletonHtml += `
+                    <tr class="animate-pulse">
+                        <td class="py-4 px-6"><div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-24 mb-1"></div><div class="h-3 bg-slate-100 dark:bg-slate-800 rounded w-16"></div></td>
+                        <td class="py-4 px-6"><div class="h-5 bg-slate-200 dark:bg-slate-700 rounded-full w-16"></div></td>
+                        <td class="py-4 px-6"><div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-32"></div></td>
+                        <td class="py-4 px-6"><div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-16"></div></td>
+                        <td class="py-4 px-6"><div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-20"></div></td>
+                        <td class="py-4 px-6 text-right"><div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-10 inline-block"></div></td>
+                    </tr>
+                `;
+            }
+            tbody.innerHTML = skeletonHtml;
+            document.getElementById('table-count').innerText = `กำลังดึงข้อมูลจากคลาวด์...`;
+        }
+
+        // เรนเดอร์ข้อมูลลงตาราง
+        function renderTable(data) {
+            const tbody = document.getElementById('logs-table-body');
+            tbody.innerHTML = '';
+            
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">ไม่พบข้อมูลรายการอาหารในระบบ</td></tr>`;
+                document.getElementById('table-count').innerText = `แสดงผลทั้งหมด 0 รายการ`;
+                return;
+            }
+
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors";
+                tr.innerHTML = `
+                    <td class="py-3 px-6 font-mono text-xs text-slate-500">
+                        <span class="font-semibold text-ocean-600 dark:text-ocean-400">${item.LogID || '-'}</span><br>
+                        <span class="opacity-75">${item.Timestamp ? String(item.Timestamp).substring(0, 19) : '-'}</span>
+                    </td>
+                    <td class="py-3 px-6">
+                        <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-ocean-50 dark:bg-ocean-900/30 text-ocean-600 dark:text-ocean-400 border border-ocean-100 dark:border-ocean-800">${item.MealType}</span>
+                    </td>
+                    <td class="py-3 px-6 font-medium text-slate-800 dark:text-slate-200">${item.MenuName}</td>
+                    <td class="py-3 px-6 text-coral-500 font-semibold">+${item.Calories} kcal</td>
+                    <td class="py-3 px-6 text-slate-500 text-xs">${item.Notes || '-'}</td>
+                    <td class="py-3 px-6 text-right space-x-2">
+                        <button onclick="deleteLog('${item.LogID}')" class="text-slate-400 hover:text-coral-500 transition" title="ลบรายการ"><i class="fa-regular fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('table-count').innerText = `แสดงผลทั้งหมด ${data.length} รายการ`;
+        }
+
+        // ตัวกรองตาราง
+        function filterTable() {
+            const keyword = document.getElementById('search-input').value.toLowerCase();
+            const mealFilter = document.getElementById('filter-meal').value;
+
+            const filtered = globalLogs.filter(item => {
+                const menuName = item.MenuName ? String(item.MenuName).toLowerCase() : '';
+                const logId = item.LogID ? String(item.LogID).toLowerCase() : '';
+                const matchKeyword = menuName.includes(keyword) || logId.includes(keyword);
+                const matchMeal = mealFilter === "" || item.MealType === mealFilter;
+                return matchKeyword && matchMeal;
+            });
+
+            renderTable(filtered);
+        }
+
+        // ฟังก์ชันส่งข้อมูลบันทึกมื้ออาหารใหม่ (POST Requests)
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> กำลังบันทึก...`;
+
+            const payloadData = {
+                MealType: document.getElementById('input-meal').value,
+                MenuName: document.getElementById('input-menu').value,
+                Calories: Number(document.getElementById('input-calories').value),
+                ImageUrl: document.getElementById('input-image').value,
+                Notes: document.getElementById('input-notes').value,
+                Date: new Date().toISOString().split('T')[0]
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'addLog',
+                        sheetName: 'Logs',
+                        data: payloadData
+                    })
+                });
+
+                const result = await response.json();
+                if (result.status === "success") {
+                    alert('บันทึกรายการอาหารลง Google Sheets สำเร็จ!');
+                    event.target.reset();
+                    fetchAllData(); // รีเฟรชข้อมูลใหม่
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + result.message);
+                }
+            } catch (error) {
+                console.error("POST Error:", error);
+                alert('ไม่สามารถเชื่อมต่อเพื่อบันทึกข้อมูลได้');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-plus"></i> บันทึกรายการ`;
+            }
+        }
+
+        // ลบรายการอาหารผ่าน API
+        async function deleteLog(logId) {
+            if (!confirm(`ต้องการลบรายการ ${logId} จาก Google Sheets หรือไม่?`)) return;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'deleteRow',
+                        sheetName: 'Logs',
+                        data: { id: logId }
+                    })
+                });
+
+                const result = await response.json();
+                if (result.status === "success") {
+                    alert('ลบรายการสำเร็จ');
+                    fetchAllData();
+                } else {
+                    alert('ลบไม่สำเร็จ: ' + result.message);
+                }
+            } catch (error) {
+                console.error("Delete Error:", error);
+                alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+            }
+        }
+
+        // คำนวณ Dashboard สรุปพลังงาน
+        function updateSummaryDashboard() {
+            // คำนวณผลรวมแคลอรีของรายการทั้งหมด
+            const totalCals = globalLogs.reduce((sum, item) => sum + Number(item.Calories || 0), 0);
+            const targetCals = Number(globalSettings.TargetCalories || 2000);
+            const remainingCals = targetCals - totalCals;
+            const percent = Math.min(Math.round((totalCals / targetCals) * 100), 100);
+
+            document.getElementById('total-cals').innerText = totalCals.toLocaleString();
+            document.getElementById('remaining-cals').innerText = remainingCals.toLocaleString();
+            document.getElementById('calorie-progress').style.width = `${percent}%`;
+
+            if (totalCals > targetCals) {
+                document.getElementById('summary-status').innerText = "เกินเป้าหมาย";
+                document.getElementById('summary-status').className = "px-2.5 py-1 text-xs font-medium rounded-full bg-coral-100 text-coral-600 dark:bg-coral-900/30 dark:text-coral-400";
+            } else {
+                document.getElementById('summary-status').innerText = "ปกติ";
+                document.getElementById('summary-status').className = "px-2.5 py-1 text-xs font-medium rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400";
+            }
+        }
+
+        // ควบคุม Modal เมนูโปรด
+        function loadQuickFavorites() {
+            const container = document.getElementById('favorites-list-container');
+            container.innerHTML = '';
+
+            if (globalFavorites.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-400 py-4">ไม่พบข้อมูลเมนูโปรดในระบบ</p>`;
+            } else {
+                globalFavorites.forEach(fav => {
+                    const div = document.createElement('div');
+                    div.className = "flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 hover:border-ocean-500 transition cursor-pointer";
+                    div.onclick = () => selectFavoriteItem(fav);
+                    div.innerHTML = `
+                        <div>
+                            <p class="font-medium text-sm">${fav.MenuName}</p>
+                            <p class="text-xs text-slate-400">มื้อ: ${fav.MealType} | พลังงาน: ${fav.DefaultCalories} kcal</p>
+                        </div>
+                        <button class="px-3 py-1 bg-ocean-50 dark:bg-ocean-900/30 text-ocean-600 dark:text-ocean-400 rounded-lg text-xs font-medium"><i class="fa-solid fa-plus"></i> เลือก</button>
+                    `;
+                    container.appendChild(div);
+                });
+            }
+            document.getElementById('favorites-modal').classList.remove('hidden');
+        }
+
+        function closeFavoritesModal() {
+            document.getElementById('favorites-modal').classList.add('hidden');
+        }
+
+        function selectFavoriteItem(fav) {
+            document.getElementById('input-meal').value = fav.MealType || 'เช้า';
+            document.getElementById('input-menu').value = fav.MenuName || '';
+            document.getElementById('input-calories').value = fav.DefaultCalories || 0;
+            closeFavoritesModal();
+        }
+
+        function openSettingsModal() {
+            alert(`ข้อมูลการตั้งค่าปัจจุบัน:\n- เป้าหมายแคลอรี: ${globalSettings.TargetCalories} kcal\n- เป้าหมายสุขภาพ: ${globalSettings.Goal}`);
+        }
+    </script>
+</body>
+</html>
